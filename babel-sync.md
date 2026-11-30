@@ -1,5 +1,12 @@
 # babel sync history
 
+## 2026-11-30
+
+- [ts/semantic/66c3f2695f7e28e6.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/export-import-from-closed-module/input.ts)
+- [ts/pass/522645c078badffd.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/types/literal-bigint-negative-indexed-access-array/input.ts)
+- [ts/pass/22834b5f61c1d6e9.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/types/literal-number-negative-array/input.ts)
+- [ts/pass/40908d217c9e5ba5.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/types/literal-number-negative-indexed-access/input.ts)
+
 ## 2026-11-26
 
 - [ts/pass/b5d7a3b8c7a482e4.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/type-arguments/instantiation-expression-parenthesized-before-binary-operator-tsx/input.ts)

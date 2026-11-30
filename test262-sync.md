@@ -1,5 +1,9 @@
 # test262 sync history
 
+## 2026-11-30
+
+- [03cf4c8e7222a7f5.js](https://github.com/tc39/test262/blob/main/test/built-ins/ArrayIteratorPrototype/next/next-reads-index-before-length.js)
+
 ## 2026-11-28
 
 - [b60c9e45cc06ceaa.js](https://github.com/tc39/test262/blob/main/test/built-ins/Temporal/Duration/prototype/round/relativeto-zoneddatetime-at-limits.js)
