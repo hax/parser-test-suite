@@ -1,5 +1,10 @@
 # babel sync history
 
+## 2026-12-02
+
+- [js/fail/42314f1b455c91ff.js](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/es2016/simple-parameter-list/use-strict-checks-before-next-token/input.js)
+- [js/fail/04e2632ffbae5282.js](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/placeholders/function/body-strict-mode/input.js)
+
 ## 2026-11-30
 
 - [ts/semantic/66c3f2695f7e28e6.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/export-import-from-closed-module/input.ts)
