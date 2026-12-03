@@ -1,5 +1,12 @@
 # babel sync history
 
+## 2026-12-03
+
+- [ts/pass/77129ff107af8bd8.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/export-type-in-declare-module-before/input.ts)
+- [ts/semantic/4bf68713d022d29f.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-import-alias-errors/input.ts)
+- [ts/pass/a44825fd4e177c39.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-import-aliases/input.ts)
+- [ts/pass/b3088bc05f5e2859.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-private-import-forward-export/input.ts)
+
 ## 2026-12-02
 
 - [js/fail/42314f1b455c91ff.js](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/es2016/simple-parameter-list/use-strict-checks-before-next-token/input.js)
