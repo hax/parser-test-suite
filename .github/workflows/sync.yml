@@ -7,7 +7,8 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+
+concurrency: sync
 
 jobs:
   sync:
@@ -16,16 +17,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install
-      - id: meta
-        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-      - run: bun run sync
+      - name: Sync and commit each source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          for source in test262 typescript babel; do
+            bun "$source-sync.ts"
+            bun commit-sync.ts "$source"
+          done
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: sync test262, typescript and babel ${{ steps.meta.outputs.date }}
-          title: sync test262, typescript and babel ${{ steps.meta.outputs.date }}
-          body: ""
-          branch: sync-${{ steps.meta.outputs.date }}
-          delete-branch: true
+      - name: Push to main
+        run: |
+          git pull --rebase origin main
+          git push origin HEAD:main

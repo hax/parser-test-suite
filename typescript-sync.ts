@@ -147,7 +147,7 @@ for (const [path] of added) {
   }
 }
 
-if (!skipHistory) {
+if (!skipHistory && saved.length) {
   const date = new Date().toISOString().slice(0, 10);
   const lines = saved.map(
     (f) => `- [${f.filename}](https://github.com/${REPO}/blob/main/${f.path})`
@@ -164,7 +164,7 @@ if (!skipHistory) {
         : `${HISTORY_HEADER}\n\n${raw}`;
   const rest = normalized.slice(HISTORY_HEADER.length).replace(/^\n+/, "");
   await Bun.write(HISTORY_FILE, `${HISTORY_HEADER}\n\n${entry}\n${rest}`);
-} else {
+} else if (skipHistory) {
   console.log(`${LOG_PREFIX} Skipped history file (--skip-history).`);
 }
 

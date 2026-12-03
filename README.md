@@ -20,7 +20,7 @@ Filenames are a 16-char content hash, unique across all suites: the first 16 hex
 
 ## Syncing
 
-A daily job checks [tc39/test262](https://github.com/tc39/test262), [microsoft/TypeScript](https://github.com/microsoft/TypeScript), and [babel/babel](https://github.com/babel/babel) (parser fixtures) for newly added tests and opens a PR bringing them into the suite, so new spec proposals and compiler features are covered shortly after they land upstream. See [test262-sync.md](test262-sync.md), [typescript-sync.md](typescript-sync.md), and [babel-sync.md](babel-sync.md) for the full history of what was added and when.
+A daily job checks [tc39/test262](https://github.com/tc39/test262), [microsoft/TypeScript](https://github.com/microsoft/TypeScript), and [babel/babel](https://github.com/babel/babel) (parser fixtures) for newly added tests and commits them straight to `main`, one commit per source listing each added test and its upstream file, so new spec proposals and compiler features are covered shortly after they land upstream. See [test262-sync.md](test262-sync.md), [typescript-sync.md](typescript-sync.md), and [babel-sync.md](babel-sync.md) for the full history of what was added and when.
 
 ## Usage in yuku
 
