@@ -1,5 +1,9 @@
 # test262 sync history
 
+## 2026-12-04
+
+- [bb0d84ef437c47f4.js](https://github.com/tc39/test262/blob/main/test/intl402/Locale/prototype/getNumberingSystems/selected-outputs.js)
+
 ## 2026-12-03
 
 - [c82e0f572cb0aa63.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/prototype/sort/delete-holes.js)
