@@ -1,5 +1,11 @@
 # test262 sync history
 
+## 2026-12-05
+
+- [abd7daba260eaf7d.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/prototype/equals/equal-time-zones-matching-offsets.js)
+- [3c400e25caae21ec.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/prototype/since/equal-time-zones-matching-durations.js)
+- [dbb13d8ba757b3c7.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/prototype/until/equal-time-zones-matching-durations.js)
+
 ## 2026-12-04
 
 - [bb0d84ef437c47f4.js](https://github.com/tc39/test262/blob/main/test/intl402/Locale/prototype/getNumberingSystems/selected-outputs.js)
