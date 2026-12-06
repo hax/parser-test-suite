@@ -5,7 +5,7 @@
 - [ts/pass/77129ff107af8bd8.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/export-type-in-declare-module-before/input.ts)
 - [ts/semantic/4bf68713d022d29f.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-import-alias-errors/input.ts)
 - [ts/pass/a44825fd4e177c39.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-import-aliases/input.ts)
-- [ts/pass/b3088bc05f5e2859.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-private-import-forward-export/input.ts)
+- [ts/semantic/b3088bc05f5e2859.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/global-augmentation-private-import-forward-export/input.ts)
 
 ## 2026-12-02
 

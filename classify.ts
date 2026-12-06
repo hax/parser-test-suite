@@ -189,7 +189,10 @@ function nameStarts(node: unknown, starts = new Set<number>(), inNamespace = fal
       if (NAMED_DECLARATION_TYPES.has(type) && id?.type === "Identifier") starts.add(id.start)
       else if (type === "VariableDeclarator") patternBindingStarts(id, starts)
       else if (IMPORT_SPECIFIER_TYPES.has(type) && local) starts.add(local.start)
-      else if (EXPORTED_NAME_TYPES.has(type) && exported && !inNamespace) starts.add(exported.start)
+      else if (EXPORTED_NAME_TYPES.has(type) && exported && !inNamespace) {
+        starts.add(exported.start)
+        if (local) starts.add(local.start)
+      }
     }
     const nested = inNamespace || type === "TSModuleDeclaration"
     for (const value of Object.values(node)) nameStarts(value, starts, nested)
