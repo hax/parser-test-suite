@@ -1,5 +1,12 @@
 # test262 sync history
 
+## 2026-12-08
+
+- [04823bce66b603a3.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainDate/prototype/toJSON/calendarname.js)
+- [3567dd7a5d9ad425.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainDateTime/prototype/toJSON/calendarname.js)
+- [619b799b321dc7f9.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainYearMonth/prototype/toJSON/calendarname.js)
+- [90a056b17b2e6ba8.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/prototype/toJSON/calendarname.js)
+
 ## 2026-12-05
 
 - [abd7daba260eaf7d.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/prototype/equals/equal-time-zones-matching-offsets.js)
