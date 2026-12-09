@@ -1,5 +1,9 @@
 # babel sync history
 
+## 2026-12-09
+
+- [ts/semantic/b524f0b89f169365.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/function-labels-after-backtracking/input.ts)
+
 ## 2026-12-03
 
 - [ts/pass/77129ff107af8bd8.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/export-type-in-declare-module-before/input.ts)
