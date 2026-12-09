@@ -1,5 +1,25 @@
 # test262 sync history
 
+## 2026-12-09
+
+- [5af93ab1da01f2ac.js](https://github.com/tc39/test262/blob/main/test/language/statements/for/scope-body-lex-boundary-continue-outer.js)
+- [083775aa8a2fada2.js](https://github.com/tc39/test262/blob/main/test/language/statements/for/scope-body-lex-boundary-continue.js)
+- [111823eac0213469.js](https://github.com/tc39/test262/blob/main/test/language/statements/continue/labeled-continue-label-set-nested.js)
+- [5bc0c5fe0d1c3eb3.js](https://github.com/tc39/test262/blob/main/test/language/statements/continue/labeled-continue-label-set.js)
+- [4dff929a650c416d.js](https://github.com/tc39/test262/blob/main/test/language/expressions/arrow-function/dflt-params-template-literal-division.js)
+- [f295a7b042736793.js](https://github.com/tc39/test262/blob/main/test/language/expressions/template-literal/division-after-no-substitution-template.js)
+- [d876afad33c6701a.js](https://github.com/tc39/test262/blob/main/test/language/expressions/template-literal/division-after-template-tail.js)
+- [9a46beb6c886b2de.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/length/define-own-prop-index-non-extensible.js)
+- [7666f1b8cd283845.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/length/set-index-non-extensible-non-strict.js)
+- [5581791456503d6a.module.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/length/set-index-non-extensible-strict.js)
+- [6e2d40fa26535b65.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/length/set-index-non-extensible.js)
+- [eaa78d2a7a5bf452.js](https://github.com/tc39/test262/blob/main/test/built-ins/Array/prototype/push/array-non-extensible.js)
+- [24b0b9333ec7f543.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainDate/from/calendar-invalid-era-empty-string.js)
+- [98397eac65d3540f.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainDateTime/from/calendar-invalid-era-empty-string.js)
+- [a9fec2c952208e6d.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainMonthDay/from/calendar-invalid-era-empty-string.js)
+- [0d98d54e48894d98.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainYearMonth/from/calendar-invalid-era-empty-string.js)
+- [b7e669024d085d6f.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/ZonedDateTime/from/calendar-invalid-era-empty-string.js)
+
 ## 2026-12-08
 
 - [04823bce66b603a3.js](https://github.com/tc39/test262/blob/main/test/intl402/Temporal/PlainDate/prototype/toJSON/calendarname.js)
