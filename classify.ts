@@ -122,6 +122,56 @@ function dropIfClauseRedeclarations(errors: OxcError[], program: Program): OxcEr
   return errors.filter((error) => !(isRedeclaration(error) && error.labels.some(atName)))
 }
 
+// tsc reports duplicate names in an object literal and yuku follows it, except
+// for a computed key: tsc names such a property by the value of its expression,
+// which yuku's semantic pass does not resolve, so only a plain key names one
+const KEY_PROPERTY = 1
+const KEY_METHOD = 1 << 1
+const KEY_GET = 1 << 2
+const KEY_SET = 1 << 3
+const KEY_ACCESSORS = KEY_GET | KEY_SET
+
+// a string key joins the number it spells only when that spelling is canonical,
+// so "1" is the name 1 while "1e3" is not the name 1000
+function objectKeyName(key: unknown, computed: boolean): string | null {
+  if (computed) return null
+  const node = key as { type?: string; name?: string; value?: unknown } | null
+  if (node?.type === "Identifier" && typeof node.name === "string") return `text:${node.name}`
+  if (node?.type !== "Literal") return null
+  if (typeof node.value === "number") return `number:${node.value}`
+  if (typeof node.value !== "string") return null
+  const number = Number(node.value)
+  // "NaN" stays the name it spells, as tsc has no number for it to join
+  return String(number) === node.value && node.value !== "NaN" ? `number:${number}` : `text:${node.value}`
+}
+
+// one name may name one member, or the pair of a getter and a setter
+function objectNamesConflict(properties: unknown[]): boolean {
+  const groups = new Map<string, { kinds: number; count: number }>()
+  for (const property of properties) {
+    const node = property as { type?: string; computed?: boolean; kind?: string; method?: boolean; key?: unknown }
+    if (node.type !== "Property") continue
+    const name = objectKeyName(node.key, node.computed === true)
+    if (!name) continue
+    const kind = node.kind === "get" ? KEY_GET : node.kind === "set" ? KEY_SET : node.method ? KEY_METHOD : KEY_PROPERTY
+    const group = groups.get(name) ?? { kinds: 0, count: 0 }
+    group.kinds |= kind
+    group.count++
+    groups.set(name, group)
+  }
+  return [...groups.values()].some(({ kinds, count }) => count > 1 && !(count === 2 && kinds === KEY_ACCESSORS))
+}
+
+function hasDuplicateObjectNames(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasDuplicateObjectNames)
+  if (!node || typeof node !== "object") return false
+  const record = node as Record<string, unknown>
+  if (record.type === "ObjectExpression" && Array.isArray(record.properties) && objectNamesConflict(record.properties)) {
+    return true
+  }
+  return Object.values(record).some(hasDuplicateObjectNames)
+}
+
 // tsc reports a conflict between bindings at every binding involved, which
 // oxc misses for ambient declarations, namespace bodies, and class merges.
 // a conflict with a class member is also reported at the member, or once
@@ -292,8 +342,11 @@ export function classify(source: string, lang: SourceLang, initialModule = false
     mode = "module"
   }
 
-  if (isTs && folder === "pass" && tscReportsConflict(source, filename, parse(mode, false).program)) {
-    folder = "semantic"
+  // yuku reports both a name conflict between bindings and a duplicate name in
+  // an object literal, neither of which oxc reports
+  if (isTs && folder === "pass") {
+    const program = parse(mode, false).program
+    if (hasDuplicateObjectNames(program) || tscReportsConflict(source, filename, program)) folder = "semantic"
   }
 
   return { folder, asModule: mode === "module" }
