@@ -214,7 +214,7 @@ const EXPORTED_NAME_TYPES = new Set(["ExportSpecifier", "ExportAllDeclaration"])
 
 const IDENTIFIER = /[\p{ID_Continue}$\u200c\u200d]*/uy
 
-type Node = Record<string, unknown> & { type?: string; start: number }
+type Node = Record<string, unknown> & { type?: string; start: number; end: number }
 
 function patternBindingStarts(pattern: Node | null | undefined, starts: Set<number>) {
   if (!pattern) return
@@ -248,6 +248,262 @@ function nameStarts(node: unknown, starts = new Set<number>(), inNamespace = fal
     for (const value of Object.values(node)) nameStarts(value, starts, nested)
   }
   return starts
+}
+
+// yuku reports tsc's overload rules as well: a signature that no implementation
+// follows (TS2391), and an implementation whose name differs from its signature's
+// (TS2389). oxc reports only a class body's share of them, so the classification
+// reads every container and the source the way yuku does. a container is a
+// statement list or a class body, and a switch, whose clauses hold the
+// declarations of one scope.
+interface OverloadDeclaration {
+  key: Node
+  name: string | null
+  hasBody: boolean
+  ambient: boolean
+  abstract: boolean
+  optional: boolean
+}
+
+interface OverloadPosition {
+  list: number
+  item: number
+  declaration: OverloadDeclaration
+}
+
+// a computed key names nothing here, as yuku does not resolve its expression,
+// while a private name shares with no text name
+function overloadKeyName(key: unknown, computed: boolean): string | null {
+  if (computed) return null
+  const node = key as { type?: string; name?: string } | null
+  if (node?.type === "PrivateIdentifier" && typeof node.name === "string") return `private:${node.name}`
+  return objectKeyName(key, false)
+}
+
+// a method's `declare` modifier is misplaced and the parser keeps none of it, so
+// the member's own tokens are the record, as yuku reads them
+function declaredMethod(node: Node, key: Node, source: string): boolean {
+  const decorators = (node.decorators as Node[] | undefined) ?? []
+  const from = decorators.length > 0 ? decorators[decorators.length - 1]!.end : node.start
+  const modifiers = source.slice(0, key.start)
+  let cursor = from
+  while (true) {
+    const at = modifiers.indexOf("declare", cursor)
+    if (at < 0) return false
+    cursor = at + 1
+    if (at > from && isIdentifierByte(modifiers.charCodeAt(at - 1))) continue
+    if (at + "declare".length < key.start && isIdentifierByte(modifiers.charCodeAt(at + "declare".length))) continue
+    return true
+  }
+}
+
+function isIdentifierByte(code: number): boolean {
+  return (
+    (code >= 0x30 && code <= 0x39) ||
+    (code >= 0x41 && code <= 0x5a) ||
+    (code >= 0x61 && code <= 0x7a) ||
+    code === 0x5f ||
+    code === 0x24 ||
+    code >= 0x80
+  )
+}
+
+// the declaration a container child contributes to its overload sets, or null
+function overloadOf(node: Node, source: string): OverloadDeclaration | null {
+  switch (node.type) {
+    case "FunctionDeclaration":
+    case "TSDeclareFunction": {
+      const id = node.id as Node | null
+      const name = id?.name
+      return {
+        key: id ?? node,
+        name: typeof name === "string" ? `text:${name}` : null,
+        hasBody: node.body != null,
+        ambient: node.declare === true,
+        abstract: false,
+        optional: false,
+      }
+    }
+    case "ExportNamedDeclaration":
+    case "ExportDefaultDeclaration": {
+      const declaration = node.declaration as Node | null
+      return declaration ? overloadOf(declaration, source) : null
+    }
+    case "MethodDefinition":
+    case "TSAbstractMethodDefinition": {
+      if (node.kind !== "method") return null
+      const key = node.key as Node
+      return {
+        key,
+        name: overloadKeyName(key, node.computed === true),
+        hasBody: (node.value as Node).body != null,
+        ambient: declaredMethod(node, key, source),
+        abstract: node.type === "TSAbstractMethodDefinition",
+        optional: node.optional === true,
+      }
+    }
+    default:
+      return null
+  }
+}
+
+// whether only trivia stands between two declarations, as the positions tsc
+// compares decide adjacency: a comment or a line break joins them, a statement
+// or `;` does not
+function consecutive(previous: Node, next: Node, source: string): boolean {
+  const from = previous.end
+  const to = next.start
+  if (to < from) return false
+  if (to === from) return true
+  return isTriviaOnly(source, from, to)
+}
+
+function isTriviaOnly(source: string, from: number, to: number): boolean {
+  if (to > source.length) return false
+  let index = from
+  while (index < to) {
+    const code = source.charCodeAt(index)
+    if (code === 0x20 || (code >= 0x09 && code <= 0x0d)) {
+      index += 1
+      continue
+    }
+    // nothing but trivia can stand between two declarations of one container, so
+    // a multi-byte character belongs to a comment
+    if (code >= 0x80) {
+      index += 1
+      continue
+    }
+    if (code !== 0x2f || index + 1 === to) return false
+    const following = source.charCodeAt(index + 1)
+    if (following === 0x2f) {
+      index += 2
+      while (index < to && source[index] !== "\n" && source[index] !== "\r") index += 1
+    } else if (following === 0x2a) {
+      index += 2
+      while (index + 1 < to && !(source[index] === "*" && source[index + 1] === "/")) index += 1
+      index = Math.min(index + 2, to)
+    } else {
+      return false
+    }
+  }
+  return true
+}
+
+// tsc looks at the node right after a declaration: a different name with a body
+// is the implementation its signature lost, and anything else is a missing one
+function reportsMissingImplementation(position: OverloadPosition, lists: Node[][], source: string): boolean {
+  const declaration = position.declaration
+  const children = lists[position.list]!
+  const next = position.item + 1
+  if (next < children.length) {
+    const followingNode = children[next]!
+    const following = overloadOf(followingNode, source)
+    if (following) {
+      if (consecutive(children[position.item]!, followingNode, source)) {
+        if (following.name) {
+          if (declaration.name === following.name) return false
+        } else {
+          return false
+        }
+        if (following.hasBody) return true
+      }
+    }
+  }
+  // a constructor and an abstract method carry their own message
+  return !declaration.abstract
+}
+
+function overloadContainer(lists: Node[][], ambient: boolean, source: string): boolean {
+  const groups = new Map<
+    string,
+    { previous: OverloadPosition | null; bodySeen: boolean; lastNonAmbient: OverloadPosition | null }
+  >()
+
+  for (const [list, children] of lists.entries()) {
+    for (const [item, child] of children.entries()) {
+      const declaration = overloadOf(child, source)
+      if (!declaration?.name) continue
+      declaration.ambient ||= ambient
+
+      const group = groups.get(declaration.name) ?? { previous: null, bodySeen: false, lastNonAmbient: null }
+      groups.set(declaration.name, group)
+      const position: OverloadPosition = { list, item, declaration }
+
+      // an ambient declaration leaves the overload list, so nothing has to follow it
+      if (declaration.ambient) group.previous = null
+      if (declaration.hasBody && group.bodySeen) {
+        // a duplicate implementation, which tsc reports with its own code
+      } else if (group.previous) {
+        const previous = group.previous
+        if (previous.list === list && !consecutive(children[previous.item]!, child, source)) {
+          if (reportsMissingImplementation(previous, lists, source)) return true
+        }
+      }
+      if (declaration.hasBody) group.bodySeen = true
+      group.previous = position
+      if (!declaration.ambient) group.lastNonAmbient = position
+    }
+  }
+
+  for (const group of groups.values()) {
+    const last = group.lastNonAmbient
+    if (!last) continue
+    if (last.declaration.hasBody || last.declaration.abstract || last.declaration.optional) continue
+    if (reportsMissingImplementation(last, lists, source)) return true
+  }
+  return false
+}
+
+const FUNCTION_NODE_TYPES = new Set([
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "TSDeclareFunction",
+  "TSEmptyBodyFunctionExpression",
+])
+
+function overloadsInNode(node: unknown, ambient: boolean, source: string, checked: Set<Node>): boolean {
+  if (Array.isArray(node)) {
+    for (const item of node) if (overloadsInNode(item, ambient, source, checked)) return true
+    return false
+  }
+  if (!node || typeof node !== "object") return false
+  const record = node as Node
+
+  let inner = ambient
+  if (record.type === "TSModuleDeclaration") inner ||= record.declare === true || record.global === true
+  else if ((record.type === "ClassDeclaration" || record.type === "ClassExpression" || record.type === "TSEnumDeclaration") && record.declare === true) {
+    inner = true
+  }
+
+  if (record.type === "Program") {
+    if (overloadContainer([record.body as Node[]], inner, source)) return true
+  } else if (FUNCTION_NODE_TYPES.has(record.type ?? "")) {
+    const body = record.body as Node | null
+    if (body?.type === "BlockStatement") {
+      checked.add(body)
+      if (overloadContainer([body.body as Node[]], inner, source)) return true
+    }
+  } else if (record.type === "BlockStatement") {
+    if (!checked.has(record) && overloadContainer([record.body as Node[]], inner, source)) return true
+  } else if (record.type === "StaticBlock" || record.type === "ClassBody" || record.type === "TSModuleBlock") {
+    if (overloadContainer([record.body as Node[]], inner, source)) return true
+  } else if (record.type === "SwitchStatement") {
+    const lists = (record.cases as Node[]).map((clause) => clause.consequent as Node[])
+    if (overloadContainer(lists, inner, source)) return true
+  }
+
+  for (const [key, value] of Object.entries(record)) {
+    if (key === "parent") continue
+    if (overloadsInNode(value, inner, source, checked)) return true
+  }
+  return false
+}
+
+function hasOverloadErrors(program: Program, lang: SourceLang, source: string): boolean {
+  // a declaration file is ambient throughout
+  if (lang === "dts") return false
+  return overloadsInNode(program, false, source, new Set())
 }
 
 function lineStarts(source: string): number[] {
@@ -342,11 +598,18 @@ export function classify(source: string, lang: SourceLang, initialModule = false
     mode = "module"
   }
 
-  // yuku reports both a name conflict between bindings and a duplicate name in
-  // an object literal, neither of which oxc reports
+  // yuku reports a name conflict between bindings, a duplicate name in an object
+  // literal, and an overload without its implementation, which oxc reports only
+  // for a class body
   if (isTs && folder === "pass") {
     const program = parse(mode, false).program
-    if (hasDuplicateObjectNames(program) || tscReportsConflict(source, filename, program)) folder = "semantic"
+    if (
+      hasDuplicateObjectNames(program) ||
+      hasOverloadErrors(program, lang, source) ||
+      tscReportsConflict(source, filename, program)
+    ) {
+      folder = "semantic"
+    }
   }
 
   return { folder, asModule: mode === "module" }
