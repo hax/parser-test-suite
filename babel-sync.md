@@ -1,5 +1,9 @@
 # babel sync history
 
+## 2026-12-10
+
+- [ts/semantic/6a777b39f8c00f0d.module.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/function/await-yield-return-types/input.ts)
+
 ## 2026-12-09
 
 - [ts/semantic/b524f0b89f169365.ts](https://github.com/babel/babel/blob/main/packages/babel-parser/test/fixtures/typescript/scope/function-labels-after-backtracking/input.ts)
