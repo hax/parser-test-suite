@@ -506,6 +506,210 @@ function hasOverloadErrors(program: Program, lang: SourceLang, source: string): 
   return overloadsInNode(program, false, source, new Set())
 }
 
+// yuku reports the ambient rules a declaration breaks while it parses: a
+// `declare` modifier outside a module element, a module or global declaration
+// outside the place tsc allows it, a global augmentation without the ambient
+// context it needs, an initializer or an implementation in an ambient context,
+// and a top-level `.d.ts` declaration that names neither `declare` nor `export`.
+// oxc reports a part of them, at stages that do not say what yuku will report,
+// so the rules read the containers and the ambient context the way yuku does.
+type Placement = "file" | "module_block" | "nested"
+
+// a `.d.ts` top level declaration needs one of the modifiers, except the forms
+// that are ambient by themselves
+function needsDeclareInDeclarationFile(node: Node): boolean {
+  switch (node.type) {
+    case "VariableDeclaration":
+    case "FunctionDeclaration":
+    case "TSDeclareFunction":
+    case "ClassDeclaration":
+    case "TSEnumDeclaration":
+    case "TSModuleDeclaration":
+      return node.declare !== true
+    default:
+      return false
+  }
+}
+
+// `global { ... }` augments the global scope instead of naming a namespace
+function isGlobalDeclaration(node: Node): boolean {
+  return node.type === "TSModuleDeclaration" && node.global === true
+}
+
+// `module "m" { ... }` names its module with a string, which makes the module
+// block it holds ambient wherever it sits
+function isStringModule(node: Node): boolean {
+  const id = node.id as Node | null | undefined
+  return node.type === "TSModuleDeclaration" && node.kind === "module" && id?.type === "Literal"
+}
+
+function unwrapExport(node: Node): Node | null {
+  if (node.type === "ExportNamedDeclaration" || node.type === "ExportDefaultDeclaration") {
+    return (node.declaration as Node | null) ?? null
+  }
+  return node
+}
+
+// one statement, at the place it sits: a `declare` repeats an ambient context
+// (TS1038), a nested module or `declare` is out of place (TS1234, TS1184), a
+// global augmentation needs an external or ambient module (TS2669, TS2670), an
+// ambient variable cannot have an initializer (TS1039), and a `.d.ts` top level
+// declaration needs its modifier (TS1046)
+function statementBreaksAmbient(
+  statement: Node,
+  placement: Placement,
+  ambient: boolean,
+  lang: SourceLang,
+  isModule: boolean,
+): boolean {
+  const declares = statement.declare === true
+
+  // the top level of a `.d.ts` file is ambient without a declaration context of
+  // its own, so `declare` there is how a global is declared rather than a repeat
+  if (declares && ambient && !(placement === "file" && lang === "dts")) return true
+
+  if (placement === "file" && lang === "dts" && needsDeclareInDeclarationFile(statement)) return true
+
+  if (placement === "nested") {
+    const declaration = unwrapExport(statement)
+    if (!declaration) return false
+    // a nested `namespace` is a rule of its own, which yuku leaves out
+    if (isGlobalDeclaration(declaration) || isStringModule(declaration)) return true
+    return declaration.type !== "TSModuleDeclaration" && declaration.declare === true
+  }
+
+  if (isGlobalDeclaration(statement)) {
+    if (placement === "file" && !isModule) return true
+    if (placement !== "module_block" && !declares && !ambient) return true
+  }
+
+  // a const keeps its initializer in an ambient context, and tsc reports the
+  // non-literal ones with a code of their own
+  if (statement.type === "VariableDeclaration" && (ambient || declares) && statement.kind !== "const") {
+    const declarators = statement.declarations as Node[]
+    if (declarators.some((declarator) => declarator.init != null)) return true
+  }
+
+  return false
+}
+
+// a module block also decides the global augmentations it holds: only an ambient
+// module declaration makes them legal (TS2669), and it supplies the `declare`
+// they would otherwise need (TS2670). a `global` block runs no such rule.
+function statementListBreaksAmbient(
+  statements: Node[],
+  placement: Placement,
+  ambient: boolean,
+  lang: SourceLang,
+  isModule: boolean,
+  ambientModule: boolean | null,
+): boolean {
+  for (const statement of statements) {
+    if (statementBreaksAmbient(statement, placement, ambient, lang, isModule)) return true
+    if (ambientModule !== null && isGlobalDeclaration(statement)) {
+      if (!ambientModule) return true
+      if (statement.declare !== true && !ambient) return true
+    }
+  }
+  return false
+}
+
+// an ambient class reports a body it should not have (TS1183), and a field keeps
+// an initializer only when it is readonly (TS1039). a parameter property declares
+// a field, which only a constructor implementation can do (TS2369)
+function classBodyBreaksAmbient(elements: Node[], ambient: boolean): boolean {
+  for (const element of elements) {
+    const value = element.value as Node | null | undefined
+    if (element.type === "MethodDefinition" || element.type === "TSAbstractMethodDefinition") {
+      if (ambient && value?.body != null) return true
+      const params = (value?.params as Node[] | undefined) ?? []
+      const implementation = element.kind === "constructor" && value?.body != null
+      if (!implementation && params.some((param) => param.type === "TSParameterProperty")) return true
+    } else if (
+      element.type === "PropertyDefinition" ||
+      element.type === "AccessorProperty" ||
+      element.type === "TSAbstractPropertyDefinition"
+    ) {
+      if (value != null && element.readonly !== true && (element.declare === true || ambient)) return true
+    }
+  }
+  return false
+}
+
+// a declaration's `declare` makes the body it holds ambient
+function ambientErrorsInNode(node: unknown, ambient: boolean, lang: SourceLang, isModule: boolean): boolean {
+  if (Array.isArray(node)) {
+    for (const item of node) if (ambientErrorsInNode(item, ambient, lang, isModule)) return true
+    return false
+  }
+  if (!node || typeof node !== "object") return false
+  const record = node as Node
+  const inner = ambient || record.declare === true
+
+  switch (record.type) {
+    case "Program":
+      if (statementListBreaksAmbient(record.body as Node[], "file", inner, lang, isModule, null)) return true
+      break
+    case "TSModuleDeclaration": {
+      const body = record.body as Node | null
+      if (body?.type === "TSModuleBlock") {
+        // the declaration around the block is the only one that knows whether it
+        // is ambient, and a `global` block checks nothing of its own statements
+        const ambientModule = isGlobalDeclaration(record) ? null : isStringModule(record)
+        if (statementListBreaksAmbient(body.body as Node[], "module_block", inner, lang, isModule, ambientModule)) {
+          return true
+        }
+      }
+      break
+    }
+    case "ClassBody":
+      if (classBodyBreaksAmbient(record.body as Node[], inner)) return true
+      break
+    case "FunctionDeclaration":
+    case "TSDeclareFunction":
+      // an implementation cannot be declared in an ambient context
+      if (inner && (record.body as Node | null) != null) return true
+      break
+    case "BlockStatement":
+      if (statementListBreaksAmbient(record.body as Node[], "nested", inner, lang, isModule, null)) return true
+      break
+    case "StaticBlock":
+      if (statementListBreaksAmbient(record.body as Node[], "nested", inner, lang, isModule, null)) return true
+      break
+    case "SwitchCase":
+      if (statementListBreaksAmbient(record.consequent as Node[], "nested", inner, lang, isModule, null)) return true
+      break
+    case "IfStatement": {
+      for (const clause of [record.consequent, record.alternate] as (Node | null)[]) {
+        if (clause && statementBreaksAmbient(clause, "nested", inner, lang, isModule)) return true
+      }
+      break
+    }
+    case "WhileStatement":
+    case "DoWhileStatement":
+    case "ForStatement":
+    case "ForInStatement":
+    case "ForOfStatement":
+    case "LabeledStatement":
+    case "WithStatement": {
+      const body = record.body as Node | null
+      if (body && statementBreaksAmbient(body, "nested", inner, lang, isModule)) return true
+      break
+    }
+  }
+
+  for (const [key, value] of Object.entries(record)) {
+    if (key === "parent") continue
+    if (ambientErrorsInNode(value, inner, lang, isModule)) return true
+  }
+  return false
+}
+
+function hasAmbientErrors(program: Program, lang: SourceLang, isModule: boolean): boolean {
+  // a `.d.ts` file is ambient throughout
+  return ambientErrorsInNode(program, lang === "dts", lang, isModule)
+}
+
 function lineStarts(source: string): number[] {
   const starts = [0]
   for (let index = 0; index < source.length; index++) {
@@ -580,8 +784,15 @@ export function classify(source: string, lang: SourceLang, initialModule = false
     mode = "module"
   }
 
-  // yuku only parses TypeScript so files oxc cannot parse are untestable
-  if (isTs && folder === "fail") return { folder: "skip", asModule: false }
+  // yuku only parses TypeScript so files oxc cannot parse are untestable, except
+  // where the error is one of the ambient rules: yuku parses the declaration and
+  // reports the rule from its own pass, so the file is a semantic test after all
+  if (isTs && folder === "fail") {
+    if (!hasAmbientErrors(parse(mode, false).program, lang, mode === "module")) {
+      return { folder: "skip", asModule: false }
+    }
+    folder = "semantic"
+  }
 
   if (folder === "semantic" && mode === "script" && allMatch(triggers, STRICT_ONLY_MESSAGES)) {
     mode = "module"
@@ -599,13 +810,15 @@ export function classify(source: string, lang: SourceLang, initialModule = false
   }
 
   // yuku reports a name conflict between bindings, a duplicate name in an object
-  // literal, and an overload without its implementation, which oxc reports only
-  // for a class body
+  // literal, an overload without its implementation, and the ambient rule a
+  // declaration breaks, of which oxc reports only a class body's share of the
+  // overloads and a part of the ambient rules
   if (isTs && folder === "pass") {
     const program = parse(mode, false).program
     if (
       hasDuplicateObjectNames(program) ||
       hasOverloadErrors(program, lang, source) ||
+      hasAmbientErrors(program, lang, mode === "module") ||
       tscReportsConflict(source, filename, program)
     ) {
       folder = "semantic"
