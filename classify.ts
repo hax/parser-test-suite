@@ -181,11 +181,11 @@ const TSC_CONFLICT_CODES = new Set([2300, 2451, 2567, 2813, 2814])
 // tsc reports these at exported names that cannot be shared or name nothing, never at members
 const TSC_EXPORT_CONFLICT_CODES = new Set([2304, 2323, 2484])
 
-// tsc reports these from its own grammar and binder on a file oxc parses
-// cleanly, and yuku's semantic pass reports the same ones at the same places
+// tsc reports these from its own grammar, binder and checker on a file oxc
+// parses cleanly, and yuku's semantic pass reports the same ones at the same places
 const TSC_EARLY_ERROR_CODES = new Set([
-  1005, 1035, 1036, 1063, 1079, 1194, 1212, 1214, 1235, 1319, 1344, 1540, 2384, 2385, 2387, 2388,
-  2391, 2393, 2395, 2410, 2434, 2435, 2499, 2668, 2784,
+  1005, 1035, 1036, 1063, 1079, 1194, 1212, 1213, 1214, 1235, 1319, 1344, 1540, 2371, 2378, 2384,
+  2385, 2386, 2387, 2388, 2391, 2393, 2395, 2410, 2434, 2435, 2499, 2652, 2668, 2784,
 ])
 
 const TSC = join(import.meta.dir, "node_modules", "typescript", "bin", "tsc")
