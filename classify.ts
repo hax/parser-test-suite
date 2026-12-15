@@ -181,6 +181,13 @@ const TSC_CONFLICT_CODES = new Set([2300, 2451, 2567, 2813, 2814])
 // tsc reports these at exported names that cannot be shared or name nothing, never at members
 const TSC_EXPORT_CONFLICT_CODES = new Set([2304, 2323, 2484])
 
+// tsc reports these from its own grammar and binder on a file oxc parses
+// cleanly, and yuku's semantic pass reports the same ones at the same places
+const TSC_EARLY_ERROR_CODES = new Set([
+  1005, 1035, 1036, 1063, 1079, 1194, 1212, 1214, 1235, 1319, 1344, 1540, 2384, 2385, 2387, 2388,
+  2391, 2393, 2395, 2410, 2434, 2435, 2499, 2668, 2784,
+])
+
 const TSC = join(import.meta.dir, "node_modules", "typescript", "bin", "tsc")
 
 const TSC_OPTIONS = [
@@ -720,7 +727,7 @@ function lineStarts(source: string): number[] {
   return starts
 }
 
-function tscReportsConflict(source: string, filename: string, program: Program): boolean {
+function tscReportsSemantic(source: string, filename: string, program: Program): boolean {
   const dir = mkdtempSync(join(tmpdir(), "classify-"))
   try {
     writeFileSync(join(dir, filename), source)
@@ -735,6 +742,7 @@ function tscReportsConflict(source: string, filename: string, program: Program):
       const match = /^[^(]*\((\d+),(\d+)\): error TS(\d+):/.exec(line)
       if (!match) continue
       const code = Number(match[3])
+      if (TSC_EARLY_ERROR_CODES.has(code)) return true
       const offset = lines[Number(match[1]) - 1] + Number(match[2]) - 1
       if (TSC_EXPORT_CONFLICT_CODES.has(code) && names.has(offset)) return true
       if (!TSC_CONFLICT_CODES.has(code)) continue
@@ -819,7 +827,7 @@ export function classify(source: string, lang: SourceLang, initialModule = false
       hasDuplicateObjectNames(program) ||
       hasOverloadErrors(program, lang, source) ||
       hasAmbientErrors(program, lang, mode === "module") ||
-      tscReportsConflict(source, filename, program)
+      tscReportsSemantic(source, filename, program)
     ) {
       folder = "semantic"
     }
